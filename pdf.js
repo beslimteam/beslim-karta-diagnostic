@@ -5,6 +5,25 @@
  * priceOf, fmt, toast, html2pdf
  */
 (function(){
+// Version tag — bump to verify jsDelivr served fresh file
+const PDF_MODULE_VERSION = "2026-06-15-v3";
+console.log("[BeSlim PDF] module loaded, version:", PDF_MODULE_VERSION);
+
+// Trusted Types — Tilda enforces CSP, html2pdf/html2canvas use innerHTML internally.
+// Create a permissive policy so library calls don't get blocked.
+if (window.trustedTypes && window.trustedTypes.createPolicy) {
+  try {
+    if (!window.trustedTypes.defaultPolicy) {
+      window.trustedTypes.createPolicy("default", {
+        createHTML: (s) => s,
+        createScript: (s) => s,
+        createScriptURL: (s) => s
+      });
+      console.log("[BeSlim PDF] Trusted Types default policy registered");
+    }
+  } catch(e) { console.warn("[BeSlim PDF] TT policy already exists or failed:", e.message); }
+}
+
 function pdfRadarSVG(size){
  size=size||340;
  const cx=size/2,cy=size/2,R=size*0.36,n=6;
