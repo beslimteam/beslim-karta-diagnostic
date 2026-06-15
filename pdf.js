@@ -308,19 +308,34 @@ function generatePDF(){
  const root=$("#bs-report-root");root.innerHTML=html;
  const btn=$("#bs-pdf-btn");btn.disabled=true;btn.textContent="⏳ Формуємо PDF...";
 
- // Preload review images so html2canvas doesn't render them as broken
- const imgs=root.querySelectorAll("img");
- Promise.all([...imgs].map(im=>im.complete?Promise.resolve():new Promise(res=>{im.onload=im.onerror=res;}))).then(()=>{
+ // Make root briefly visible (but pointer-events:none) so html2canvas can render it properly
+ const prevVisibility=root.style.visibility;
+ root.style.visibility="visible";
+
+ // Preload images + wait for fonts to be ready
+ const imgs=[...root.querySelectorAll("img")];
+ const imgPromises=imgs.map(im=>im.complete&&im.naturalWidth>0?Promise.resolve():new Promise(res=>{im.onload=im.onerror=res;setTimeout(res,15000);}));
+ const fontPromise=(document.fonts&&document.fonts.ready)||Promise.resolve();
+
+ Promise.all([fontPromise,...imgPromises]).then(()=>new Promise(r=>setTimeout(r,200))).then(()=>{
+  console.log("[BeSlim PDF] starting render, root size:",root.scrollHeight,"px");
   return html2pdf().set({
    margin:[0,0,0,0],
    filename:`Карта-${(state.name||"клієнт").replace(/\s+/g,"-")}.pdf`,
    image:{type:"jpeg",quality:.95},
-   html2canvas:{scale:2,useCORS:true,allowTaint:false,letterRendering:true,backgroundColor:"#ffffff",imageTimeout:15000},
+   html2canvas:{scale:2,useCORS:true,allowTaint:false,letterRendering:true,backgroundColor:"#ffffff",imageTimeout:20000,logging:false,windowWidth:794},
    jsPDF:{unit:"px",format:[794,1123],orientation:"portrait",hotfixes:["px_scaling"]},
    pagebreak:{mode:["css","legacy"],avoid:".pdf-no-break"}
   }).from(root).save();
- }).then(()=>{toast("✓ PDF сформовано");btn.disabled=false;btn.textContent="📄 Сформувати PDF для клієнта";})
-   .catch(e=>{console.error(e);toast("Помилка PDF: "+e.message,true);btn.disabled=false;btn.textContent="📄 Сформувати PDF для клієнта";});
+ }).then(()=>{
+  root.style.visibility=prevVisibility;
+  toast("✓ PDF сформовано");btn.disabled=false;btn.textContent="📄 Сформувати PDF для клієнта";
+ }).catch(e=>{
+  root.style.visibility=prevVisibility;
+  console.error("[BeSlim PDF] ERROR:",e);
+  toast("Помилка PDF: "+e.message,true);
+  btn.disabled=false;btn.textContent="📄 Сформувати PDF для клієнта";
+ });
 }
 
 // Expose to host page
